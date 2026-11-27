@@ -456,6 +456,8 @@ harmonic <-
 #' {Dikhanov, Y., (2024). \emph{A New Elementary Index Number}. Paper presented at the 18th Meeting of the Ottawa Group on Price Indices, Ottawa, Canada.}
 #'
 #' {Białek, J., Dikhanov, Y. (2026). \emph{Properties of the Young-Balk-Mehrhoff-Dikhanov elementary price index}. Paper presented at the 19th Meeting of the Ottawa Group on Price Indices, Warsaw, Poland.}
+#'
+#' {Białek, J., Dikhanov, Y. (2026). \emph{Remarks on the Young-Balk-Mehrhoff-Dikhanov elementary price index}. Review of Income and Wealth 72 (2): e70070, 1-16}
 #' @examples 
 #' bmw(sugar, start="2018-12", end="2019-12")
 #' \donttest{bmw(milk, start="2018-12", end="2020-01", interval=TRUE)}
@@ -554,6 +556,8 @@ bmw <-
 #' {Dikhanov, Y., (2024). \emph{A New Elementary Index Number}. Paper presented at the 18th Meeting of the Ottawa Group on Price Indices, Ottawa, Canada.}
 #'
 #' {Białek, J., Dikhanov, Y. (2026). \emph{Properties of the Young-Balk-Mehrhoff-Dikhanov elementary price index}. Paper presented at the 19th Meeting of the Ottawa Group on Price Indices, Warsaw, Poland.}
+#'
+#' {Białek, J., Dikhanov, Y. (2026). \emph{Remarks on the Young-Balk-Mehrhoff-Dikhanov elementary price index}. Review of Income and Wealth 72 (2): e70070, 1-16}
 #' @examples 
 #' dikhanov(sugar, start="2018-12", end="2019-12")
 #' \donttest{dikhanov(milk, start="2018-12", end="2020-01", interval=TRUE)}
@@ -644,6 +648,8 @@ dikhanov <-
 #' {Dikhanov, Y., (2024). \emph{A New Elementary Index Number}. Paper presented at the 18th Meeting of the Ottawa Group on Price Indices, Ottawa, Canada.}
 #'
 #' {Białek, J., Dikhanov, Y. (2026). \emph{Properties of the Young-Balk-Mehrhoff-Dikhanov elementary price index}. Paper presented at the 19th Meeting of the Ottawa Group on Price Indices, Warsaw, Poland.}
+#'
+#' {Białek, J., Dikhanov, Y. (2026). \emph{Remarks on the Young-Balk-Mehrhoff-Dikhanov elementary price index}. Review of Income and Wealth 72 (2): e70070, 1-16}
 #' @examples 
 #' ybmd(sugar, start="2018-12", end="2019-12")
 #' \donttest{ybmd(milk, start="2018-12", end="2020-01", interval=TRUE)}

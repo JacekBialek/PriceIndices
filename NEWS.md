@@ -1,3 +1,11 @@
+# Package update 0.3.1 -> 0.3.2
+
+## Bag fixed
+* The *MARS* function has been corrected.
+
+## Improvements:
+* References have been updated (for *ybmd* and *dikhanov* functions).
+
 # Package update 0.3.0 -> 0.3.1
 
 ## Improvements

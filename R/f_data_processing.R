@@ -3023,165 +3023,259 @@ return (list(df_changes=changes,
 #' df$data_MARS
 #' @export
 
-MARS<-function (data=data.frame(), 
-                start, 
-                end, 
-                attributes=c(), 
-                n=3, 
-                strategy="two_months")
-{#checking conditions
- if (nrow(data)==0) stop("The data set is empty!")
- av_strategy<-c("two_months", "interval_base", "interval_chain", "interval_pairs", "last_months")
- if (!(strategy %in% av_strategy)) stop("Bad specification of the 'strategy' parameter!")
- av_colnames<-colnames(data)
- if (!length(base::intersect(attributes, av_colnames))==length(attributes)) stop("Bad specification of at least one attribute!")
- #initial values
- time<-test<-partition<-product_match<-product_homogeneity<-NULL
- #creating additional column with product definitions
- n_col<-length(attributes)
- combinations<-list()
- for (i in 1:n_col) {
-  combinations<-append(combinations, utils::combn(x=c(1:n_col),m=i, simplify=FALSE))
- }
- new_cols<-c()
- attributes_joined<-c()
- for (i in 1:length(combinations))
- {
- cols<-attributes[combinations[[i]]]
- attributes_joined<-c(attributes_joined, paste0(cols, collapse = "-"))
- new_cols<-c(new_cols, paste("new",as.character(i),sep="")) #newly created attributes new1, new2, ..etc.
- data[,paste("new",as.character(i), sep="")] <- 
-   apply(as.matrix(data[ , cols]), 1, paste, collapse = "-" )  
- }
- start.<-paste(start,"-01", sep="")
- start.<-as.Date(start.)
- end.<-paste(end,"-01", sep="")
- end.<-as.Date(end.)
- lubridate::day(end.)<-lubridate::days_in_month(end.)
- #reducing data frame to spare time
- if (strategy=="two_months") {
- df<-dplyr::filter(data, 
-                   (lubridate::year(time)==lubridate::year(start.)
-                   & lubridate::month(time)==lubridate::month(start.))
-                   | (lubridate::year(time)==lubridate::year(end.)
-                   & lubridate::month(time)==lubridate::month(end.))
-                    )  
- }
- else #the whole interval is considered
-   df<-dplyr::filter(data, time>=start. & time<=end.)  
- #limiting dates to year-month versions
- df$time<-substr(df$time,0,7)
- periods<-unique(df$time) #periods like year-month (as character)
- #internal function
- scores <- function (start., end.)
- {
- niK<-c() #product match
- RK<-c() #product homogeneity
- MK<-c() #MARS values of all partitions
- df_start<-dplyr::filter(df, time==start.)
- df_end<-dplyr::filter(df, time==end.)
- #product match
- sum_qt<-sum(df_end$quantities)
- #product homogeneity
- sum_pqt<-sum(df_end$prices*df_end$quantities)
- mean_pt<-sum_pqt/sum_qt
- denom_RK<-sum(df_end$quantities*(df_end$prices-mean_pt)^2)
- #loop for all partitions
- for (partition in new_cols)
- {matched_products<-dplyr::intersect(unique(df_start[,partition]),unique(df_end[,partition]))
- matched_products<-matched_products[[1]] 
- df_end$test<-df_end[,partition][[1]]
- df_end_matched_products<-
-    dplyr::filter(df_end, test %in% matched_products)
-  niK<-c(niK, sum(df_end_matched_products$quantities)/sum_qt)
- df_end_K<-dplyr::summarise(dplyr::group_by(df_end, by=test), 
-                  qt=sum(quantities),
-                  pt=sum(prices*quantities)/sum(quantities))
- RK<-c(RK, sum(df_end_K$qt*(df_end_K$pt-mean_pt)^2)/denom_RK) 
- MK<-niK*RK
- }
- #return(attributes_joined)
- df_returned<-data.frame(
-   partition=attributes_joined, 
-   product_match=niK, 
-   product_homogeneity=RK, 
-   MARS=MK)
- return (df_returned)
- }
- #creating a list which is returned
- returned_list=list()
- list_with_scores<-list()
- if (strategy=="two_months") returned_list$scores<-scores(start, end)
- if (strategy=="interval_base") {
- periods.<-periods[2:length(periods)]
- list_with_scores<-lapply(periods., scores, start.=periods[1])
- list_with_scores<-dplyr::bind_rows(list_with_scores)
- list_with_scores<-dplyr::summarise(dplyr::group_by(list_with_scores, by=partition),
-            product_match=prod(product_match)^(1/length(product_match)),
-            product_homogeneity=prod(product_homogeneity)^(1/length(product_homogeneity)),
-            MARS=prod(MARS)^(1/length(MARS))
-                  )
- colnames(list_with_scores)<-c("partition","product_match","product_homogeneity","MARS")
- #setting the order of partitions
- list_with_scores<-
-   list_with_scores[match(attributes_joined, list_with_scores$partition),]
- returned_list$scores<-list_with_scores
- }
- if (strategy=="interval_chain") {
- for (i in 2:length(periods)) list_with_scores[[i]]<-
-     scores(start.=periods[i-1],end.=periods[i])
- list_with_scores<-dplyr::bind_rows(list_with_scores)
- list_with_scores<-dplyr::summarise(dplyr::group_by(list_with_scores, by=partition),
-            product_match=prod(product_match)^(1/length(product_match)),
-            product_homogeneity=prod(product_homogeneity)^(1/length(product_homogeneity)),
-            MARS=prod(MARS)^(1/length(MARS))
-                  )
- colnames(list_with_scores)<-c("partition","product_match","product_homogeneity","MARS")
- #setting the order of partitions
- list_with_scores<-
-   list_with_scores[match(attributes_joined, list_with_scores$partition),]
- returned_list$scores<-list_with_scores  
- }
- if (strategy=="interval_pairs") {
- date_pairs<-utils::combn(periods,2,simplify=FALSE)
- for (i in 1:length(date_pairs)) list_with_scores[[i]]<-
-     scores(start.=date_pairs[[i]][1], end.=date_pairs[[i]][2])
- list_with_scores<-dplyr::bind_rows(list_with_scores)
- list_with_scores<-dplyr::summarise(dplyr::group_by(list_with_scores, by=partition),
-            product_match=prod(product_match)^(1/length(product_match)),
-            product_homogeneity=prod(product_homogeneity)^(1/length(product_homogeneity)),
-            MARS=prod(MARS)^(1/length(MARS))
-                  )
- colnames(list_with_scores)<-c("partition","product_match","product_homogeneity","MARS")
- #setting the order of partitions
- list_with_scores<-
-   list_with_scores[match(attributes_joined, list_with_scores$partition),]
- returned_list$scores<-list_with_scores  
- }
- if (strategy=="last_months") {
- periods.<-utils::tail(periods,n)
- list_with_scores<-lapply(periods., scores, start.=periods[1])
- list_with_scores<-dplyr::bind_rows(list_with_scores)
- list_with_scores<-dplyr::summarise(dplyr::group_by(list_with_scores, by=partition),
-            product_match=prod(product_match)^(1/length(product_match)),
-            product_homogeneity=prod(product_homogeneity)^(1/length(product_homogeneity)),
-            MARS=prod(MARS)^(1/length(MARS))
-                  )
- colnames(list_with_scores)<-c("partition","product_match","product_homogeneity","MARS")
- #setting the order of partitions
- list_with_scores<-
-   list_with_scores[match(attributes_joined, list_with_scores$partition),]
- returned_list$scores<-list_with_scores  
- }
- #looking for best score
- pos<-which(returned_list$scores$MARS==max(returned_list$scores$MARS))[1]
- returned_list$best_partition<-returned_list$scores$partition[pos]
- #returned df with re-defined prodID
- data$prodID<-data[,new_cols[pos]][[1]]
- data<-dplyr::select(data,-new_cols)
- returned_list$data_MARS<-data
- #returned_list is ready to be returned :)
- return (returned_list)
+MARS <- function(data=data.frame(), start, end, attributes=c(), n=3,
+                 strategy="two_months") {
+# Check input data and parameters
+if(nrow(data)==0) stop("The data set is empty!")
+av_strategy <- c("two_months","interval_base","interval_chain",
+                 "interval_pairs","last_months")
+if(!(strategy %in% av_strategy))
+  stop("Bad specification of the 'strategy' parameter!")
+av_colnames <- colnames(data)
+if(length(base::intersect(attributes,av_colnames))!=length(attributes))
+  stop("Bad specification of at least one attribute!")
+if(length(attributes)==0)
+  stop("At least one attribute must be specified!")
+
+# Create all possible combinations of attributes
+n_col <- length(attributes)
+combinations <- list()
+
+for(i in seq_len(n_col)){
+  combinations <- append(combinations,
+                         utils::combn(seq_len(n_col),i,simplify=FALSE))
+}
+new_cols <- character(0)
+attributes_joined <- character(0)
+for(i in seq_along(combinations)){
+  cols <- attributes[combinations[[i]]]
+  attributes_joined <- c(attributes_joined,paste0(cols,collapse="-"))
+  new_name <- paste0("new",i)
+  new_cols <- c(new_cols,new_name)
+  data[[new_name]] <- apply(
+    as.matrix(data[,cols,drop=FALSE]),
+    1,paste,collapse="-"
+  )
+}
+
+# Prepare dates
+start_date <- as.Date(paste0(start,"-01"))
+end_date <- as.Date(paste0(end,"-01"))
+lubridate::day(end_date) <- lubridate::days_in_month(end_date)
+
+# Select the relevant time interval
+if(strategy=="two_months"){
+  df <- dplyr::filter(
+    data,
+    (lubridate::year(time)==lubridate::year(start_date) &
+     lubridate::month(time)==lubridate::month(start_date)) |
+    (lubridate::year(time)==lubridate::year(end_date) &
+     lubridate::month(time)==lubridate::month(end_date))
+  )
+}else{
+  df <- dplyr::filter(data,time>=start_date & time<=end_date)
+}
+if(nrow(df)==0)
+  stop("No observations found in the selected period!")
+df$time <- substr(as.character(df$time),1,7)
+periods <- sort(unique(df$time))
+
+# Calculate scores for two periods
+scores <- function(start.,end.){
+  niK <- numeric(0)
+  RK <- numeric(0)
+  MK <- numeric(0)
+  df_start <- dplyr::filter(df,time==start.)
+  df_end <- dplyr::filter(df,time==end.)
+  if(nrow(df_start)==0)
+    stop(paste("No observations for start period:",start.))
+  if(nrow(df_end)==0)
+    stop(paste("No observations for end period:",end.))
+
+  # Total quantity in the current period
+  sum_qt <- sum(df_end$quantities,na.rm=TRUE)
+  if(sum_qt==0)
+    stop(paste("Total number of products is zero for period:",end.))
+
+  # Quantity-weighted mean price
+  sum_pqt <- sum(df_end$prices*df_end$quantities,na.rm=TRUE)
+  mean_pt <- sum_pqt/sum(df_end$quantities)
+
+  # Denominator of the product homogeneity measure
+  denom_RK <- sum(
+    df_end$quantities*(df_end$prices-mean_pt)^2,
+    na.rm=TRUE
+  )
+  for(partition in new_cols){
+
+    # Product match
+    matched_products <- intersect(
+      unique(df_start[[partition]]),
+      unique(df_end[[partition]])
+    )
+    df_end$test <- df_end[[partition]]
+    df_end_matched_products <- dplyr::filter(
+      df_end,
+      test %in% matched_products
+    )
+    niK_current <- sum(
+      df_end_matched_products$quantities,
+      na.rm=TRUE
+    )/sum_qt
+    niK <- c(niK,niK_current)
+
+    # Product homogeneity
+    df_end_grouped <- dplyr::group_by(df_end,test)
+    df_end_K <- dplyr::summarise(
+      df_end_grouped,
+      qt=sum(quantities,na.rm=TRUE),
+      pt=sum(prices*quantities,na.rm=TRUE)/
+         sum(quantities,na.rm=TRUE),
+      .groups="drop"
+    )
+    if(denom_RK==0){
+      RK_current <- 0
+    }else{
+      RK_current <- sum(
+        df_end_K$qt*(df_end_K$pt-mean_pt)^2,
+        na.rm=TRUE
+      )/denom_RK
+    }
+    RK <- c(RK,RK_current)
+
+    # MARS score
+    MK_current <- niK_current*RK_current
+    MK <- c(MK,MK_current)
+  }
+  df_returned <- data.frame(
+    partition=attributes_joined,
+    product_match=niK,
+    product_homogeneity=RK,
+    MARS=MK,
+    stringsAsFactors=FALSE
+  )
+  return(df_returned)
+}
+returned_list <- list()
+list_with_scores <- list()
+
+# Strategy: two_months
+if(strategy=="two_months"){
+  returned_list$scores <- scores(start,end)
+}
+
+# Strategy: interval_base
+if(strategy=="interval_base"){
+  periods_to_compare <- periods[2:length(periods)]
+  list_with_scores <- lapply(
+    periods_to_compare,
+    function(x) scores(start.=periods[1],end.=x)
+  )
+  list_with_scores <- dplyr::bind_rows(list_with_scores)
+  list_with_scores_grouped <- dplyr::group_by(
+    list_with_scores,partition
+  )
+  list_with_scores <- dplyr::summarise(
+    list_with_scores_grouped,
+    product_match=prod(product_match)^(1/dplyr::n()),
+    product_homogeneity=prod(product_homogeneity)^(1/dplyr::n()),
+    MARS=prod(MARS)^(1/dplyr::n()),
+    .groups="drop"
+  )
+  list_with_scores <- list_with_scores[
+    match(attributes_joined,list_with_scores$partition),
+  ]
+  returned_list$scores <- list_with_scores
+}
+
+# Strategy: interval_chain
+if(strategy=="interval_chain"){
+  list_with_scores <- list()
+  for(i in 2:length(periods)){
+    list_with_scores[[i-1]] <- scores(
+      start.=periods[i-1],
+      end.=periods[i]
+    )
+  }
+  list_with_scores <- dplyr::bind_rows(list_with_scores)
+  list_with_scores_grouped <- dplyr::group_by(
+    list_with_scores,partition
+  )
+  list_with_scores <- dplyr::summarise(
+    list_with_scores_grouped,
+    product_match=prod(product_match)^(1/dplyr::n()),
+    product_homogeneity=prod(product_homogeneity)^(1/dplyr::n()),
+    MARS=prod(MARS)^(1/dplyr::n()),
+    .groups="drop"
+  )
+  list_with_scores <- list_with_scores[
+    match(attributes_joined,list_with_scores$partition),
+  ]
+  returned_list$scores <- list_with_scores
+}
+
+# Strategy: interval_pairs
+if(strategy=="interval_pairs"){
+  date_pairs <- utils::combn(periods,2,simplify=FALSE)
+  list_with_scores <- lapply(
+    date_pairs,
+    function(x) scores(start.=x[1],end.=x[2])
+  )
+  list_with_scores <- dplyr::bind_rows(list_with_scores)
+  list_with_scores_grouped <- dplyr::group_by(
+    list_with_scores,partition
+  )
+  list_with_scores <- dplyr::summarise(
+    list_with_scores_grouped,
+    product_match=prod(product_match)^(1/dplyr::n()),
+    product_homogeneity=prod(product_homogeneity)^(1/dplyr::n()),
+    MARS=prod(MARS)^(1/dplyr::n()),
+    .groups="drop"
+  )
+  list_with_scores <- list_with_scores[
+    match(attributes_joined,list_with_scores$partition),
+  ]
+  returned_list$scores <- list_with_scores
+}
+
+# Strategy: last_months
+if(strategy=="last_months"){
+  periods_to_use <- utils::tail(periods,n)
+  if(length(periods_to_use)<2)
+    stop("Not enough periods for 'last_months' strategy!")
+  start_period <- periods_to_use[1]
+  end_periods <- periods_to_use[2:length(periods_to_use)]
+  list_with_scores <- lapply(
+    end_periods,
+    function(x) scores(start.=start_period,end.=x)
+  )
+  list_with_scores <- dplyr::bind_rows(list_with_scores)
+  list_with_scores_grouped <- dplyr::group_by(
+    list_with_scores,partition
+  )
+  list_with_scores <- dplyr::summarise(
+    list_with_scores_grouped,
+    product_match=prod(product_match)^(1/dplyr::n()),
+    product_homogeneity=prod(product_homogeneity)^(1/dplyr::n()),
+    MARS=prod(MARS)^(1/dplyr::n()),
+    .groups="drop"
+  )
+  list_with_scores <- list_with_scores[
+    match(attributes_joined,list_with_scores$partition),]
+  returned_list$scores <- list_with_scores
+}
+
+# Find the partition with the highest MARS score
+pos <- which.max(returned_list$scores$MARS)
+returned_list$best_partition <- returned_list$scores$partition[pos]
+
+# Redefine prodID according to the best partition
+data$prodID <- data[[new_cols[pos]]]
+
+# Remove temporary partition columns
+data <- dplyr::select(data,-dplyr::all_of(new_cols))
+returned_list$data_MARS <- data
+return(returned_list)
 }
 
 #' @title  Reducing outlets 

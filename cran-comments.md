@@ -1,8 +1,10 @@
 # Package update 
 
-## Improvements
-* The *chjevons* function has been corrected.
-* The references in the *m_decomposition* function have been updated.
+## Bag fixed
+* The *MARS* function has been corrected.
+
+## Improvements:
+* References have been updated (for *ybmd* and *dikhanov* functions).
 
 ## Test environments
 * local OS (Windows 10 Home) install, R 3.6.3
