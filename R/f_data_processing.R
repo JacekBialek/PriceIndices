@@ -3036,6 +3036,7 @@ if(length(base::intersect(attributes,av_colnames))!=length(attributes))
   stop("Bad specification of at least one attribute!")
 if(length(attributes)==0)
   stop("At least one attribute must be specified!")
+time<-test<-partition<-product_match<-product_homogeneity<-NULL
 
 # Create all possible combinations of attributes
 n_col <- length(attributes)
